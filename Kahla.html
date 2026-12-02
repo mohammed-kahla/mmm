@@ -495,19 +495,35 @@ LM.forEach((l) => {
       return best; /* distance to road edge; negative = on the road */
     };
     const nb = D.bld.length;
-    D.bld = D.bld.filter((b) => {
-      const rad = Math.max(b[2], b[3]) / 2,
-        gx = Math.floor(b[0] / cell),
-        gz = Math.floor(b[1] / cell);
-      for (let ix = gx - 1; ix <= gx + 1; ix++)
-        for (let iz = gz - 1; iz <= gz + 1; iz++) {
-          const arr = grid.get(ix + "," + iz);
-          if (!arr) continue;
-          for (const sg of arr) if (d2s(b[0], b[1], sg) < sg[4] + rad * 0.55) return false;
-        }
-      return true;
-    });
+    /* no house touches the road at all: drop any building whose center
+       or corners come within half a meter of the asphalt */
+    const touches = (b) => {
+      const hw2 = b[2] / 2, hd2 = b[3] / 2,
+        pts = [
+          [b[0], b[1]],
+          [b[0] - hw2, b[1] - hd2], [b[0] + hw2, b[1] - hd2],
+          [b[0] - hw2, b[1] + hd2], [b[0] + hw2, b[1] + hd2],
+        ];
+      for (const p of pts) {
+        const gx = Math.floor(p[0] / cell), gz = Math.floor(p[1] / cell);
+        for (let ix = gx - 1; ix <= gx + 1; ix++)
+          for (let iz = gz - 1; iz <= gz + 1; iz++) {
+            const arr = grid.get(ix + "," + iz);
+            if (!arr) continue;
+            for (const sg of arr)
+              if (d2s(p[0], p[1], sg) < sg[4] + 0.5) return true;
+          }
+      }
+      return false;
+    };
+    D.bld = D.bld.filter((b) => !touches(b));
     window.__bldRemoved = nb - D.bld.length;
+    /* remove houses standing on the sea/beach line */
+    if (typeof coastZ === "function" && D.coast) {
+      const nb2 = D.bld.length;
+      D.bld = D.bld.filter((b) => b[1] > coastZ(b[0]) + 8);
+      window.__seaRemoved = nb2 - D.bld.length;
+    }
   }
   D.bld.forEach((b) => {
     nrm(b);
@@ -2380,7 +2396,10 @@ idb((v) => {
 });
 $("cb").onclick = () => {
   if (hh($("ci").value.trim()) === CH2) {
-    $("cm").textContent = "❌ الكود ده اتلغى — صلاحيات المالك بحساب جوجل بس";
+    $("cm").textContent = "❌ الكود ده اتلغى";
+  } else if (hh($("ci").value.trim().toLowerCase()) === OWNC) {
+    grantOwnerLocal();
+    $("cm").textContent = "✅ اتفتحت صلاحيات المالك 👑";
   } else if (hh($("ci").value.trim()) === CH) {
     $("cm").textContent = "❌ الكود ده اتلغى";
   } else if (hh($("ci").value.trim().toLowerCase()) === JH) {
@@ -6690,6 +6709,16 @@ function fbUI() {
     if (so) so.hidden = true;
   }
 }
+/* keep the official Google button in sync with sign-in state */
+{
+  const fbUI0 = fbUI;
+  fbUI = function () {
+    fbUI0();
+    const gw = $("giswrap"), si = $("fbin");
+    if (gw) gw.style.display = FBU ? "none" : "inline-block";
+    if (si && !FBU && window.__gisOk) si.style.display = "none";
+  };
+}
 function fbPush() {
   if (!FBU || !FDB) return;
   let j = false;
@@ -6774,6 +6803,33 @@ function fbPull() {
     })
     .catch(() => {});
 }
+/* --- Google Identity Services: official button -> ID token -> Firebase credential.
+       Works where the old popup/redirect flow dies (browsers that block the
+       cross-domain helper iframe's storage): no firebaseapp.com round-trip. --- */
+const GIS_CID = "592303883309-pumrps87t7oqbnrj1ltps1rstl6mgp8a.apps.googleusercontent.com";
+let gisWait = null;
+function gisSdk(cb) {
+  if (window.google && google.accounts && google.accounts.id) return cb(true);
+  if (gisWait) return gisWait.push(cb);
+  gisWait = [cb];
+  const s = document.createElement("script");
+  s.src = "https://accounts.google.com/gsi/client";
+  s.onload = () => { const q = gisWait; gisWait = null; q.forEach((f) => f(true)); };
+  s.onerror = () => { const q = gisWait; gisWait = null; q.forEach((f) => f(false)); };
+  document.head.appendChild(s);
+}
+function gisRenderBtn() {
+  const si = $("fbin");
+  if (!si || $("giswrap") || !window.google || !google.accounts) return;
+  si.style.display = "none";
+  const w = document.createElement("div");
+  w.id = "giswrap";
+  w.style.cssText = "display:inline-block;margin:6px 4px;direction:ltr";
+  si.parentNode.insertBefore(w, si);
+  try {
+    google.accounts.id.renderButton(w, { theme: "filled_blue", size: "large", text: "signin_with", shape: "pill", locale: "ar" });
+  } catch (e) {}
+}
 function fbLogin() {
   const st = $("fbs");
   if (location.protocol === "file:") {
@@ -6789,11 +6845,48 @@ function fbLogin() {
             : "تسجيل الدخول مش متاح — اتأكد من النت";
       return;
     }
-    if (st) st.textContent = "⏳ بنسجل الدخول...";
-    const pr = new firebase.auth.GoogleAuthProvider();
-    firebase
-      .auth()
-      .signInWithPopup(pr)
+    gisSdk((gok) => {
+      if (!gok) return fbLoginPopup(st);
+      window.__gisOk = true;
+      try {
+        google.accounts.id.initialize({
+          client_id: GIS_CID,
+          callback: (r) => {
+            if (!r || !r.credential) {
+              if (st) st.textContent = "تسجيل الدخول مكملش — جرب تاني";
+              return;
+            }
+            if (st) st.textContent = "⏳ بنسجل الدخول...";
+            firebase
+              .auth()
+              .signInWithCredential(firebase.auth.GoogleAuthProvider.credential(r.credential))
+              .then(() => {
+                if (st) st.textContent = "";
+                const fp = $("fbp");
+                if (fp) fp.style.display = "none";
+              })
+              .catch((e) => {
+                if (st)
+                  st.textContent =
+                    "تسجيل الدخول مكملش" + (e && e.code ? " (" + e.code + ")" : " — جرب تاني");
+              });
+          },
+        });
+        gisRenderBtn();
+        if (st) st.textContent = "دوس على زرار جوجل تحت وسجل دخولك 👇";
+      } catch (e) {
+        fbLoginPopup(st);
+      }
+    });
+  });
+}
+function fbLoginPopup(st) {
+  st = st || $("fbs");
+  if (st) st.textContent = "⏳ بنسجل الدخول...";
+  const pr = new firebase.auth.GoogleAuthProvider();
+  firebase
+    .auth()
+    .signInWithPopup(pr)
       .catch((e) => {
         if (
           e &&
@@ -6818,7 +6911,6 @@ function fbLogin() {
               ? "الدومين ده مش متسجل في Firebase — صاحب اللعبة يضيفه"
               : "تسجيل الدخول مش متاح — اتأكد من النت";
       });
-  });
 }
 {
   const stf = document.createElement("style");
@@ -6874,6 +6966,19 @@ try { localStorage.removeItem("dm_u"); } catch (e) {}
 try { idb(() => {}, "0"); } catch (e) {}
 un = false;
 ow = false;
+
+/* --- owner unlock without Google: secret owner code (persisted) --- */
+const OWNC = 2854076764; /* hh("kingkahla") */
+function grantOwnerLocal(silent) {
+  if (ownerMode) return;
+  ownerMode = true; ow = un = true;
+  money = Math.max(money, 999999999);
+  try { localStorage.setItem("dm_u", String(CH)); } catch (e) {}
+  try { localStorage.setItem("dm_own", String(OWNC)); } catch (e) {}
+  refreshTag(); rg(); sv();
+  if (!silent) gToast("👑 أهلاً يا معلم — صلاحيات المالك اتفتحت");
+  obBtn();
+}
 
 /* --- owner detection after sign-in --- */
 const fbPull0 = fbPull;
@@ -7370,6 +7475,10 @@ function grantRoyal() {
     grantRoyal();
   };
 }
+/* restore owner unlock from the owner code (after the obBtn hook so the royal car lands) */
+try {
+  if (localStorage.getItem("dm_own") === String(OWNC)) grantOwnerLocal(true);
+} catch (e) {}
 
 /* ================= ROUND 6b: owner on-foot character ================= */
 let parkedCar = null;
@@ -7551,17 +7660,33 @@ parkCars = function () {
   const slots = [2, 4, 8, 24][(ownerMode ? 4 : HLV) - 1] || 2;
   const royal = ownerMode ? owned.find((c) => c.own) : null;
   const rest = owned.filter((c) => !c.own).slice(0, slots);
+  /* park on the seaside of the house, never on the road: try seaside offsets
+     first, then the street side; reject spots on asphalt or in the water */
+  const spot = (dx, dzs) => {
+    for (const dz of dzs) {
+      const x = h[0] + dx, z = h[1] + dz;
+      const rd = typeof ROADD2S === "function" ? ROADD2S(x, z) : 99;
+      const inSea = typeof coastZ === "function" && z < coastZ(x) + 6;
+      const blocked = typeof solid === "function" && solid(x, z);
+      if (rd > 3 && !inSea && !blocked) return [x, z];
+    }
+    return [h[0] + dx, h[1] + dzs[dzs.length - 1]];
+  };
   /* his special car in front, facing the gate */
   if (royal) {
+    const p = spot(3, [-25, -32, 19.5]);
     const g = mk(royal.c, royal.f1, royal.t, 1);
-    g.position.set(h[0] + 3, 0, h[1] + 19.5);
+    g.position.set(p[0], 0, p[1]);
     g.rotation.y = -Math.PI / 2;
     HCARS.push(g);
   }
-  /* the rest: cheapest to most expensive, left to right behind the glass */
+  /* the rest: cheapest to most expensive, in a row beside the house */
+  let rowZ = h[1] + 13;
   rest.forEach((c, i) => {
+    const p = spot(9 + i * 5.8, [-16, -22, -28, 13]);
+    if (i === 0) rowZ = p[1];
     const g = mk(c.c, c.f1, c.t, 1);
-    g.position.set(h[0] + 9 + i * 5.8, 0, h[1] + 13);
+    g.position.set(p[0], 0, p[1]);
     g.rotation.y = Math.PI / 2;
     HCARS.push(g);
   });
@@ -7574,11 +7699,11 @@ parkCars = function () {
     new THREE.BoxGeometry(w, 3.2, 0.25),
     new THREE.MeshLambertMaterial({ color: "#bfe8ff", transparent: true, opacity: 0.28 })
   );
-  glass.position.set(h[0] + 6 + (rest.length - 1) * 2.9, 1.6, h[1] + 16.4);
+  glass.position.set(h[0] + 6 + (rest.length - 1) * 2.9, 1.6, rowZ + 3.4);
   GLASSW.add(glass);
   for (let i = 0; i <= Math.ceil(w / 6); i++) {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.6, 0.35), M("#8a8f98"));
-    post.position.set(h[0] + 6 + (rest.length - 1) * 2.9 - w / 2 + i * 6, 1.8, h[1] + 16.4);
+    post.position.set(h[0] + 6 + (rest.length - 1) * 2.9 - w / 2 + i * 6, 1.8, rowZ + 3.4);
     GLASSW.add(post);
   }
   sc.add(GLASSW);
