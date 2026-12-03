@@ -121,6 +121,8 @@ h1{font-size:clamp(38px,10vw,62px);font-weight:900;margin:6px 0}
 #zn,#mn{font-size:11px;line-height:1.3;margin-top:2px}
 #top{right:max(12px,env(safe-area-inset-right));flex-wrap:nowrap;max-width:none;gap:6px}
 #top button{padding:6px 10px;font-size:12px;border-radius:10px}
+#recb.rec-on{background:#e11d48!important;color:#fff;animation:recPulse 1s infinite}
+@keyframes recPulse{50%{opacity:.55}}
 #ms,#ar{position:fixed;left:50%;transform:translateX(-50%);background:var(--g);border-radius:999px;direction:rtl;pointer-events:none;white-space:nowrap;margin:0}
 #ms{top:calc(env(safe-area-inset-top,0px) + 8px);padding:4px 14px;font-size:13px;font-weight:600}
 #ms:empty{display:none}
@@ -188,7 +190,7 @@ h1{font-size:clamp(38px,10vw,62px);font-weight:900;margin:6px 0}
 <div id="lgp" dir="ltr"><h2>🌐 اختر اللغة · Choose language · Dilini seç · Choisis ta langue</h2><div class="sub">دمياط الجديدة · New Damietta</div><div class="lb"><button id="lg-ar" data-l="ar">🇪🇬 العربية</button><button id="lg-en" data-l="en">🇬🇧 English</button><button id="lg-id" data-l="id">🇮🇩 Bahasa Indonesia</button><button id="lg-fr" data-l="fr">🇫🇷 Français</button><button id="lg-tr" data-l="tr">🇹🇷 Türkçe</button></div></div>
 
 <div id="hud" hidden><b id="sp">0</b> كم/س · <span id="gr">1</span><div id="rb"><i id="rpm"></i></div><div id="fb"><i id="fuel"></i></div><div id="mn"></div><div id="zn"></div><div id="ms"></div><div id="ar" hidden><svg viewBox="0 0 64 64"><path d="M32 4 L54 52 L32 40 L10 52 Z" fill="#ffd23f" stroke="#2a1740" stroke-width="3" stroke-linejoin="round"/></svg><span id="ad"></span></div></div>
-<div id="rot">لف الموبايل أفقي عشان تلعب أحسن</div><button id="stb3" hidden>⚙️ الإعدادات</button><div id="top"><button id="phb">📱</button><button id="stb">⚙️</button><button id="mkb">🔇</button><button id="mkc">🎯</button><button id="cmb">الكاميرا</button><button id="ctb">التحكم</button><button id="gfb" hidden>🎁</button><button id="frb2">👥</button><button id="rcb2">🏁 سباق</button><button id="mp">الخريطة</button><button id="mb">مهمة</button><button id="snb">🔊</button><button id="gb">الجراج</button></div>
+<div id="rot">لف الموبايل أفقي عشان تلعب أحسن</div><button id="stb3" hidden>⚙️ الإعدادات</button><div id="top"><button id="recb" title="تسجيل فيديو">⏺️</button><button id="phb">📱</button><button id="stb">⚙️</button><button id="mkb">🔇</button><button id="mkc">🎯</button><button id="cmb">الكاميرا</button><button id="ctb">التحكم</button><button id="gfb" hidden>🎁</button><button id="frb2">👥</button><button id="rcb2">🏁 سباق</button><button id="mp">الخريطة</button><button id="mb">مهمة</button><button id="snb">🔊</button><button id="gb">الجراج</button></div>
 <div id="ctl" hidden>
 <svg id="wh" viewBox="0 0 128 128"><circle cx="64" cy="64" r="54" fill="none" stroke="#fff7e6" stroke-width="12" opacity=".85"/><path d="M12 64H116M64 64V116" stroke="#fff7e6" stroke-width="9" opacity=".85"/><circle cx="64" cy="64" r="14" fill="#ffb347"/><rect x="58" y="6" width="12" height="14" fill="#d44a3a"/><rect x="57" y="3" width="14" height="18" rx="4" fill="#ffb347"/><circle cx="64" cy="64" r="9" fill="#fff7e6" opacity=".9"/></svg>
 <div id="ak"><button data-a="l">◀</button><button data-a="r">▶</button></div>
@@ -227,7 +229,7 @@ document.body.prepend(R.domElement);
 const sc = new THREE.Scene();
 function sky(a, b, c) {
   const cv = document.createElement("canvas");
-  cv.width = 2;
+  cv.width = 128;
   cv.height = 256;
   const q = cv.getContext("2d"),
     g = q.createLinearGradient(0, 0, 0, 256);
@@ -235,7 +237,73 @@ function sky(a, b, c) {
   g.addColorStop(0.7, b);
   g.addColorStop(1, c);
   q.fillStyle = g;
-  q.fillRect(0, 0, 2, 256);
+  q.fillRect(0, 0, 128, 256);
+  const mode = a === "#060a18" ? "night" : a === "#2c4a8a" ? "sunset" : "day";
+  if (mode === "night") {
+    let seed = 42;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 90; i++) {
+      const sy2 = rnd() * 150,
+        sx2 = rnd() * 128,
+        r2 = rnd();
+      q.fillStyle = "rgba(255,255,255," + (0.25 + r2 * 0.6) + ")";
+      q.fillRect(sx2, sy2, r2 > 0.85 ? 2 : 1, r2 > 0.85 ? 2 : 1);
+    }
+    const mg = q.createRadialGradient(96, 44, 1, 96, 44, 11);
+    mg.addColorStop(0, "rgba(240,244,255,.9)");
+    mg.addColorStop(0.5, "rgba(220,228,250,.35)");
+    mg.addColorStop(1, "rgba(220,228,250,0)");
+    q.fillStyle = mg;
+    q.beginPath();
+    q.arc(96, 44, 11, 0, 7);
+    q.fill();
+    q.fillStyle = "#e8ecf5";
+    q.beginPath();
+    q.arc(96, 44, 5, 0, 7);
+    q.fill();
+    q.fillStyle = "rgba(190,200,220,.5)";
+    q.beginPath();
+    q.arc(94, 43, 1.3, 0, 7);
+    q.fill();
+    q.beginPath();
+    q.arc(98, 46, 0.9, 0, 7);
+    q.fill();
+  } else {
+    let seed2 = 7;
+    const rnd2 = () => (seed2 = (seed2 * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 4; i++) {
+      const cx2 = 12 + rnd2() * 104,
+        cy2 = 10 + rnd2() * 46,
+        cw2 = 9 + rnd2() * 9,
+        alpha = (mode === "sunset" ? 0.3 : 0.42) * (0.7 + rnd2() * 0.5);
+      for (let k = 0; k < 4; k++) {
+        const bx = cx2 + (k - 1.5) * cw2 * 0.5,
+          br = cw2 * (0.55 + rnd2() * 0.3);
+        const bg2 = q.createRadialGradient(bx, cy2, br * 0.25, bx, cy2, br);
+        bg2.addColorStop(0, "rgba(255,255,255," + alpha + ")");
+        bg2.addColorStop(1, "rgba(255,255,255,0)");
+        q.fillStyle = bg2;
+        q.beginPath();
+        q.arc(bx, cy2, br, 0, 7);
+        q.fill();
+      }
+    }
+    const sy2 = mode === "sunset" ? 168 : 44,
+      sc1 = mode === "sunset" ? "255,224,170" : "255,252,230",
+      sr2 = mode === "sunset" ? 26 : 13;
+    const sg = q.createRadialGradient(96, sy2, 2, 96, sy2, sr2 * 2.2);
+    sg.addColorStop(0, "rgba(" + sc1 + ",1)");
+    sg.addColorStop(0.35, "rgba(" + sc1 + ",.75)");
+    sg.addColorStop(1, "rgba(" + sc1 + ",0)");
+    q.fillStyle = sg;
+    q.beginPath();
+    q.arc(96, sy2, sr2 * 2.2, 0, 7);
+    q.fill();
+    q.fillStyle = mode === "sunset" ? "#ffdf9e" : "#fffbe8";
+    q.beginPath();
+    q.arc(96, sy2, sr2, 0, 7);
+    q.fill();
+  }
   sc.background = new THREE.CanvasTexture(cv);
 }
 sky("#3f86cf", "#bfe0f5", "#e9f3f8");
@@ -620,6 +688,8 @@ flatMesh(
   D.lu.map((l) => [polyGeo(l[2]), LUC[l[0]]]),
   0.02,
 );
+let SEA_TEX = null,
+  FOAM_MAT = null;
 {
   const c = D.coast,
     n = c.length,
@@ -635,7 +705,96 @@ flatMesh(
     c[0] - 8000,
     c[1],
   );
-  flatMesh([[polyGeo(f), "#2b7fa6"]], 0.01);
+  const pg = polyGeo(f),
+    pa = pg.attributes.position,
+    Pp = [],
+    UV = [],
+    I = [];
+  for (let i = 0; i < pa.count; i++) {
+    Pp.push(pa.getX(i), 0.01, pa.getZ(i));
+    UV.push(pa.getX(i) / 220, pa.getZ(i) / 220);
+  }
+  Array.from(pg.index.array).forEach((i) => I.push(i));
+  const SG = new THREE.BufferGeometry();
+  SG.setAttribute("position", new THREE.Float32BufferAttribute(Pp, 3));
+  SG.setAttribute("uv", new THREE.Float32BufferAttribute(UV, 2));
+  SG.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1));
+  SG.computeVertexNormals();
+  const wc = document.createElement("canvas");
+  wc.width = wc.height = 128;
+  const wq = wc.getContext("2d");
+  wq.fillStyle = "#2b7fa6";
+  wq.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 90; i++) {
+    wq.strokeStyle =
+      i % 3 ? "rgba(255,255,255,.10)" : "rgba(10,60,90,.18)";
+    wq.lineWidth = 1 + (i % 2);
+    const wy = (i * 37) % 128;
+    wq.beginPath();
+    for (let x = 0; x <= 128; x += 8)
+      wq.lineTo(x, wy + Math.sin((x + i * 13) * 0.35) * 3);
+    wq.stroke();
+  }
+  SEA_TEX = new THREE.CanvasTexture(wc);
+  SEA_TEX.wrapS = SEA_TEX.wrapT = THREE.RepeatWrapping;
+  const seaM = new THREE.Mesh(
+    SG,
+    new THREE.MeshPhongMaterial({
+      map: SEA_TEX,
+      shininess: 120,
+      specular: new THREE.Color("#8fd4ff"),
+      depthWrite: false,
+    }),
+  );
+  seaM.renderOrder = -180;
+  seaM.receiveShadow = true;
+  sc.add(seaM);
+  /* foam strip along the shoreline */
+  const fc = document.createElement("canvas");
+  fc.width = 32;
+  fc.height = 64;
+  const fq = fc.getContext("2d"),
+    fgr = fq.createLinearGradient(0, 0, 0, 64);
+  fgr.addColorStop(0, "rgba(255,255,255,0)");
+  fgr.addColorStop(0.65, "rgba(255,255,255,.45)");
+  fgr.addColorStop(1, "rgba(255,255,255,.95)");
+  fq.fillStyle = fgr;
+  fq.fillRect(0, 0, 32, 64);
+  for (let i = 0; i < 60; i++) {
+    fq.fillStyle = "rgba(255,255,255," + (0.2 + (i % 5) * 0.12) + ")";
+    fq.fillRect((i * 11) % 32, 40 + ((i * 7) % 22), 1.5, 1.5);
+  }
+  const ftex = new THREE.CanvasTexture(fc),
+    FP = [],
+    FU = [],
+    FI = [];
+  let fo = 0;
+  const FW = 26;
+  for (let i = 0; i + 3 < n; i += 2) {
+    const x1 = c[i],
+      z1 = c[i + 1],
+      x2 = c[i + 2],
+      z2 = c[i + 3];
+    FP.push(x1, 0.03, z1, x1, 0.03, z1 - FW, x2, 0.03, z2, x2, 0.03, z2 - FW);
+    FU.push(0, 0, 0, 1, 1, 0, 1, 1);
+    FI.push(fo, fo + 1, fo + 2, fo + 2, fo + 1, fo + 3);
+    fo += 4;
+  }
+  const FG = new THREE.BufferGeometry();
+  FG.setAttribute("position", new THREE.Float32BufferAttribute(FP, 3));
+  FG.setAttribute("uv", new THREE.Float32BufferAttribute(FU, 2));
+  FG.setIndex(new THREE.BufferAttribute(new Uint32Array(FI), 1));
+  FG.computeVertexNormals();
+  FOAM_MAT = new THREE.MeshBasicMaterial({
+    map: ftex,
+    transparent: true,
+    opacity: 0.7,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const fm = new THREE.Mesh(FG, FOAM_MAT);
+  fm.renderOrder = -160;
+  sc.add(fm);
 }
 {
   const Pp = [],
@@ -1149,6 +1308,7 @@ function lod(m, R) {
     if (C) m.instanceColor.needsUpdate = true;
   };
 }
+LODS.push(lod(BALC, 700), lod(TANKS, 700));
 const TR = [],
   addTree = (x, z, s) => TR.push([x, z, s || 1]);
 let _s = 7;
@@ -5021,6 +5181,14 @@ $("gsend").onclick = () => {
   $("gi").value = "";
 };
 refreshTag();
+function gfxUpd(dt) {
+  if (SEA_TEX) {
+    SEA_TEX.offset.x += dt * 0.015;
+    SEA_TEX.offset.y += dt * 0.006;
+  }
+  if (FOAM_MAT)
+    FOAM_MAT.opacity = 0.55 + 0.25 * Math.sin(performance.now() * 0.0016);
+}
 let lt = 0;
 function loop(t) {
   const dt = Math.min(0.05, (t - lt) / 1000 || 0);
@@ -5029,6 +5197,7 @@ function loop(t) {
   pdUpd(dt);
   wxUpd(dt);
   wlUpd(dt);
+  gfxUpd(dt);
   mmDraw(dt);
   rmUpd(dt);
   msgT = Math.max(0, msgT - dt);
@@ -5180,7 +5349,7 @@ $("ivj").onclick = () => {
   fp2.hidden = true;
   $("jb").click();
 };
-function fOn() {
+function fOn(n) {
   try {
     fpr = new Peer("dmf-" + FC, PO);
     fpr.on("connection", (c) => {
@@ -5200,7 +5369,29 @@ function fOn() {
         }
       });
     });
-    fpr.on("error", () => {});
+    fpr.on("error", (e) => {
+      if (!e || e.type !== "unavailable-id") return;
+      n = (n || 0) + 1;
+      if (n <= 3) {
+        setTimeout(() => {
+          try {
+            fpr.destroy();
+          } catch (x) {}
+          fOn(n);
+        }, 8000);
+      } else {
+        FC = String(100000 + Math.floor(Math.random() * 900000));
+        try {
+          localStorage.setItem("dm_fc", FC);
+        } catch (x) {}
+        const fcd = $("fcd");
+        if (fcd) fcd.textContent = FC;
+        try {
+          fpr.destroy();
+        } catch (x) {}
+        fOn(0);
+      }
+    });
     fpr.on("disconnected", () => {
       try {
         fpr.reconnect();
@@ -8525,6 +8716,125 @@ rg = function () {
 }
 
 
+
+
+/* --- in-game video recorder --- */
+{
+  const recBtn = document.getElementById("recb");
+  let REC_MR = null,
+    REC_CH = [],
+    REC_T0 = 0,
+    REC_TM = null,
+    REC_DEST = null,
+    REC_WIRED = false;
+  const REC_MIME = [
+    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+    "video/mp4",
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm",
+  ].find((t) => {
+    try {
+      return window.MediaRecorder && MediaRecorder.isTypeSupported(t);
+    } catch (e) {
+      return false;
+    }
+  });
+  function wireAudioRec() {
+    if (REC_WIRED || typeof AC === "undefined" || !AC || !AC.createMediaStreamDestination) return;
+    try {
+      REC_DEST = AC.createMediaStreamDestination();
+      const oc = AudioNode.prototype.connect;
+      if (!AudioNode.prototype.__recPatched) {
+        AudioNode.prototype.__recPatched = 1;
+        AudioNode.prototype.connect = function (d) {
+          if (REC_DEST && typeof AC !== "undefined" && AC && d === AC.destination) {
+            try {
+              oc.call(this, REC_DEST);
+            } catch (e) {}
+          }
+          return oc.apply(this, arguments);
+        };
+      }
+      REC_WIRED = true;
+    } catch (e) {}
+  }
+  const __snd0 = snd;
+  snd = function () {
+    const r = __snd0.apply(this, arguments);
+    if (REC_MR) wireAudioRec();
+    return r;
+  };
+  function recStop() {
+    if (!REC_MR) return;
+    const mr = REC_MR;
+    REC_MR = null;
+    clearInterval(REC_TM);
+    recBtn.classList.remove("rec-on");
+    recBtn.textContent = "⏺️";
+    try {
+      mr.stop();
+    } catch (e) {}
+  }
+  function recStart() {
+    if (!REC_MIME || !R.domElement.captureStream) {
+      gToast("التسجيل مش مدعوم على الجهاز ده");
+      return;
+    }
+    wireAudioRec();
+    const st = R.domElement.captureStream(30);
+    if (REC_DEST)
+      REC_DEST.stream.getAudioTracks().forEach((t) => {
+        try {
+          st.addTrack(t);
+        } catch (e) {}
+      });
+    REC_CH = [];
+    let mr;
+    try {
+      mr = new MediaRecorder(st, { mimeType: REC_MIME, videoBitsPerSecond: 6000000 });
+    } catch (e) {
+      try {
+        mr = new MediaRecorder(st);
+      } catch (e2) {
+        gToast("التسجيل مش مدعوم على الجهاز ده");
+        return;
+      }
+    }
+    mr.ondataavailable = (e) => {
+      if (e.data && e.data.size) REC_CH.push(e.data);
+    };
+    mr.onstop = () => {
+      const blob = new Blob(REC_CH, { type: REC_MIME.split(";")[0] });
+      window.__lastRecBlob = blob;
+      const ext = REC_MIME.indexOf("mp4") >= 0 ? "mp4" : "webm";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "kahla-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + "." + ext;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      gToast("اتحفظ الفيديو ✅");
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    };
+    mr.start(1000);
+    REC_MR = mr;
+    REC_T0 = Date.now();
+    recBtn.classList.add("rec-on");
+    REC_TM = setInterval(() => {
+      recBtn.textContent = "⏹ " + Math.floor((Date.now() - REC_T0) / 1000);
+    }, 500);
+  }
+  recBtn.addEventListener("click", () => {
+    if (REC_MR) recStop();
+    else recStart();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) recStop();
+  });
+  window.__recStart = recStart;
+  window.__recStop = recStop;
+}
 </script>
 <script>
 (function(){
